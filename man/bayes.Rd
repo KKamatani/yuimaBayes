@@ -4,7 +4,9 @@
 \name{bayes}
 \alias{bayes}
 \alias{bayes,yuima-method}
-\title{Adaptive Bayesian estimation for \pkg{yuima} objects}
+\alias{show,bayes.yuima-method}
+\alias{coef,bayes.yuima-method}
+\title{Bayesian inference for \pkg{yuima} objects via Stan}
 \usage{
 \S4method{bayes}{yuima}(
   object,
@@ -13,11 +15,17 @@
   bounds = list(),
   priors = list(),
   default_prior = "normal(0, 5)",
+  adaptive = FALSE,
+  diffusion_pars = NULL,
   ...
 )
+
+\S4method{show}{bayes.yuima}(object)
+
+\S4method{coef}{bayes.yuima}(object, ...)
 }
 \arguments{
-\item{object}{A \code{yuima} object containing model + data.}
+\item{object}{A \code{yuima} object containing the model and data.}
 
 \item{chains}{Number of MCMC chains (forwarded to Stan). Default \code{4}.}
 
@@ -37,48 +45,130 @@ specific parameter to suppress its prior even if
 listed in \code{priors}. Default \code{"normal(0, 5)"}.
 Set \code{NULL} to apply no default prior.}
 
+\item{adaptive}{Logical; if \code{TRUE}, perform two–stage
+adaptive Bayesian estimation: first estimate diffusion
+parameters only (Stage 1), then plug in their point estimates
+and estimate drift parameters (Stage 2). Default \code{FALSE}
+(pure joint estimation as in the original implementation).}
+
+\item{diffusion_pars}{Character vector of parameter names to be treated as
+diffusion parameters when \code{adaptive = TRUE}.
+Must be a subset of the model parameter names. If omitted,
+the diffusion parameters are inferred from the \code{yuima}
+model (\code{object@model@parameter@diffusion}) whenever
+possible. Ignored when \code{adaptive = FALSE}.}
+
 \item{...}{Further arguments passed to \code{\link[rstan]{sampling}}.}
 }
 \value{
 An S4 object of class \code{"bayes.yuima"} with slots:
 \itemize{
-\item \code{fit}: the fitted Stan object returned by \code{rstan::sampling()}.
+\item \code{fit}:
+\itemize{
+\item In joint mode (\code{adaptive = FALSE}): the fitted
+Stan object returned by \code{rstan::sampling()} (a
+\code{stanfit}).
+\item In adaptive mode (\code{adaptive = TRUE}): a list
+with elements \code{stage1}, \code{stage2}, \code{plugin},
+and \code{split}, where \code{stage1} and \code{stage2} are
+\code{stanfit} objects for the diffusion and drift stages,
+respectively, \code{plugin} stores the diffusion point
+estimates used as plug–in values, and \code{split} records the
+parameter partition into diffusion and drift components.
+}
 \item \code{call}: the original function call.
 \item \code{yuima}: the input \code{yuima} object.
 }
 }
 \description{
-Generates Stan code on-the-fly and performs Bayesian inference for
-(possibly multivariate) stochastic differential equations stored in a
-\pkg{yuima} object.
-Each model parameter is declared individually in Stan, so posterior draws
-keep their symbolic names.
+This function generates Stan code on the fly and performs Bayesian
+inference for (possibly multivariate) stochastic differential equations
+stored in a \pkg{yuima} object.
+
+Each model parameter appearing in the drift or diffusion specification is
+declared as its own scalar parameter in Stan, so posterior draws retain
+their symbolic names and can be inspected directly in the Stan output.
+
+In addition to standard joint Bayesian estimation, an optional
+\emph{adaptive} mode is provided. In this two–stage mode the
+diffusion parameters are first estimated by Bayesian inference (Stage 1),
+and a point estimate is extracted from their posterior. In Stage 2 this
+diffusion estimate is treated as fixed and plugged into the Euler-type
+transition, and only the drift parameters are sampled. This mirrors the
+adaptive two–step procedures used in quasi-likelihood theory, but is
+implemented entirely within Stan.
 }
 \details{
-The function parses the drift and diffusion specified in \code{object@model}
-and builds a Gaussian Euler-type one–step transition.
-It auto-generates a Stan program with one \emph{unconstrained} (by default)
-parameter per model symbol, optionally applying Stan bounds when requested
-via \code{bounds}. Any parameters not listed in \code{bounds} remain
-unconstrained.
+The function parses the drift and diffusion components stored in
+\code{object@model} and constructs a Gaussian Euler–type one–step
+transition density. From this it auto–generates a Stan program with
+one (by default unconstrained) real parameter for each model symbol,
+optionally applying Stan bounds as requested via \code{bounds}. Any
+parameter not listed in \code{bounds} remains unconstrained.
+
+When \code{adaptive = FALSE} (the default), all parameters are
+estimated jointly using a single Stan model. This reproduces the original
+\pkg{yuimaBayes} behaviour and is left unchanged.
+
+When \code{adaptive = TRUE}, the set of parameters is split
+into two disjoint subsets: \code{diffusion_pars} and the remaining
+\dQuote{drift} parameters.
+
+\itemize{
+\item \strong{Stage 1 (diffusion)}:
+A diffusion–only Stan model is fit in which increments
+\eqn{\Delta X_t} are modelled as centred Gaussian random variables
+with covariance driven by the diffusion coefficient, i.e.
+\eqn{\Delta X_t \approx \mathcal N(0, \Sigma(\alpha)\,\Delta t)}.
+A point estimate (by default the posterior mean) of the diffusion
+parameters is then extracted.
+
+\item \strong{Stage 2 (drift given diffusion)}:
+The original Euler–type transition is used, but the diffusion
+parameters are treated as fixed data at their Stage 1 estimates.
+Only the drift parameters remain as Stan parameters and are sampled
+conditionally on the plugged–in diffusion. This yields a Bayesian
+analogue of plug–in adaptive estimation.
+}
+
+The resulting \code{"bayes.yuima"} object stores the Stan fits
+internally. The \code{print()} method and the S3 plot method
+\code{plot.bayes.yuima()} are implemented so that joint and adaptive
+fits can be inspected in a unified way:
+
+\itemize{
+\item In joint mode, \code{print(fit)} displays the usual Stan summary,
+and \code{plot(fit)} calls \code{rstan::stan_plot()} on the
+underlying \code{stanfit}.
+\item In adaptive mode, \code{print(fit)} displays summaries for both
+the diffusion (Stage 1) and drift (Stage 2) parameters, and
+\code{plot(fit)} produces Stan plots for both stages in a
+single call (diffusion and drift side by side when possible).
+}
+
+If finer control over the Stan outputs is desired, the underlying
+\code{stanfit} objects are accessible and can be passed directly to
+\pkg{rstan} diagnostic functions such as \code{traceplot()} and
+\code{pairs()}.
 }
 \section{Parameter bounds}{
 
-Supply \code{bounds} as a named list such as
-\code{list(sigma = c(0, Inf), rho = c(-1, 1))}. Each entry is interpreted as
-\eqn{(\mathrm{lower}, \mathrm{upper})}. Use \code{Inf}, \code{-Inf}, or
-\code{NULL} for “no bound” on that side. Bounds are translated into Stan
-constraints, e.g. \code{real<lower=0>} or \code{real<lower=0, upper=1>}.
+Supply \code{bounds} as a named list, for example
+\code{list(sigma = c(0, Inf), rho = c(-1, 1))}. Each entry is interpreted
+as \eqn{(\mathrm{lower}, \mathrm{upper})}. Use \code{Inf},
+\code{-Inf}, or \code{NULL} to indicate \dQuote{no bound} on that side.
+Bounds are translated into Stan type constraints, e.g.
+\code{real<lower=0>} or \code{real<lower=0, upper=1>}.
 }
 
 \section{Priors}{
 
-You may pass \code{priors} as a named list mapping parameter names to a Stan
-distribution string (without the trailing semicolon), e.g.
+You may pass \code{priors} as a named list mapping parameter names to
+Stan distribution strings (without the trailing semicolon), e.g.
 \code{list(sigma = "student_t(3, 0, 0.5)", rho = "uniform(-1, 1)")}.
 Any parameter not listed in \code{priors} receives \code{default_prior}.
-Set \code{default_prior = NULL} to omit priors entirely (i.e., use only the
-likelihood with Stan bounds as constraints).
+Set \code{default_prior = NULL} to omit priors entirely and use only the
+likelihood (with Stan bounds acting solely as constraints).
 }
 
 \examples{
@@ -87,7 +177,7 @@ if (requireNamespace("yuima", quietly = TRUE) &&
     requireNamespace("rstan",  quietly = TRUE)) {
   library(yuima)
 
-  ## 1D OU model
+  ## 1D Ornstein–Uhlenbeck model
   mod <- setModel(
     drift          = "theta * (mu - x)",
     diffusion      = "sigma",
@@ -98,12 +188,12 @@ if (requireNamespace("yuima", quietly = TRUE) &&
 
   set.seed(1)
   samp <- setSampling(Initial = 0, n = 200, delta = 0.01)
-  yui  <- setYuima(model = mod, sampling = samp)
-  sim  <- simulate(yui, xinit = 0,
+  yuima  <- setYuima(model = mod, sampling = samp)
+  sim  <- simulate(yuima, xinit = 0,
                    true.parameter = list(theta = 1, mu = 0, sigma = 0.3))
 
-  # Fast, stable example: weakly-informative priors + adapt_delta
-  fit <- bayes(
+  ## Joint mode (original behaviour):
+  fit_joint <- bayes(
     sim,
     bounds        = list(sigma = c(0, Inf)),
     priors        = list(sigma = "student_t(3, 0, 0.5)"),
@@ -113,30 +203,25 @@ if (requireNamespace("yuima", quietly = TRUE) &&
     control       = list(adapt_delta = 0.95)
   )
 
-  print(fit@fit)
-}
-}
+  print(fit_joint)
+  plot(fit_joint)
 
-\dontrun{
-# Custom priors (heavier; not run on CRAN and not by --run-donttest):
-fit2 <- bayes(
-  sim,
-  bounds        = list(sigma = c(0, Inf)),
-  priors        = list(
-    sigma = "student_t(3, 0, 0.5)",
-    theta = "normal(0, 3)",  # slightly tighter than default
-    mu    = "normal(0, 3)"
-  ),
-  default_prior = "student_t(3, 0, 2.5)",
-  chains        = 2,
-  iter          = 1000,
-  control       = list(adapt_delta = 0.98)
-)
+  ## Adaptive diffusion mode (two–stage):
+  fit_adapt <- bayes(
+    sim,
+    bounds             = list(sigma = c(0, Inf)),
+    priors             = list(sigma = "student_t(3, 0, 0.5)"),
+    default_prior      = "student_t(3, 0, 2.5)",
+    adaptive = TRUE,
+    ## diffusion_pars omitted: inferred from the yuima model
+    chains             = 2,
+    iter               = 800,
+    control            = list(adapt_delta = 0.95)
+  )
 
-# Likelihood-dominant (no priors): may need higher adapt_delta and more iters
-fit3 <- bayes(sim, default_prior = NULL,
-              chains = 2, iter = 1200,
-              control = list(adapt_delta = 0.99))
+  print(fit_adapt)
+  plot(fit_adapt)
+}
 }
 
 }

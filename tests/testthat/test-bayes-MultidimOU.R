@@ -22,11 +22,11 @@ test_that("2D OU runs end-to-end", {
   samp <- suppressWarnings(  # avoid “delta (re)defined”
     yuima::setSampling(Initial = 0, delta = 1/200, n = 200)
   )
-  yui <- yuima::setYuima(model = mod, sampling = samp)
+  yuima <- yuima::setYuima(model = mod, sampling = samp)
 
   set.seed(1)
   sim <- yuima::simulate(
-    yui,
+    yuima,
     xinit = c(0, 0),
     true.parameter = list(
       theta11 = 1, theta12 = 0,

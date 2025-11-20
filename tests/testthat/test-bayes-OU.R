@@ -8,11 +8,11 @@ test_that("1D OU fits without pathologies", {
     solve.variable = "x"
   )
   samp <- suppressWarnings(yuima::setSampling(Initial = 0, delta = 1/200, n = 200))
-  yui  <- yuima::setYuima(model = mod, sampling = samp)
+  yuima  <- yuima::setYuima(model = mod, sampling = samp)
 
   set.seed(1)
   sim <- yuima::simulate(
-    yui, xinit = 0,
+    yuima, xinit = 0,
     true.parameter = list(theta = 1, mu = 0, sigma = 0.3)
   )
 

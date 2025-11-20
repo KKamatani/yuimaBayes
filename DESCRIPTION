@@ -1,6 +1,6 @@
 Package: yuimaBayes
 Title: Bayesian Inference for 'yuima' Stochastic Differential Equation Models
-Version: 0.0.0.9000
+Version: 0.0.1.0000
 Authors@R: 
     person("First", "Last", 
            email = "first.last@example.com", 
@@ -16,10 +16,11 @@ Imports:
     yuima,
     methods,
     zoo,
-    rstan
+    rstan,
+    gridExtra
 Encoding: UTF-8
-Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
+Roxygen: list(markdown = TRUE, load = "source")
+RoxygenNote: 7.3.3
 Suggests: 
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
 Config/testthat/edition: 3

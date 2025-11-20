@@ -78,8 +78,8 @@ mod <- setModel(
 
 set.seed(1)
 samp <- setSampling(Initial = 0, n = 200, delta = 0.01)
-yui  <- setYuima(model = mod, sampling = samp)
-sim  <- simulate(yui, xinit = 0,
+yuima  <- setYuima(model = mod, sampling = samp)
+sim  <- simulate(yuima xinit = 0,
                  true.parameter = list(theta = 1, mu = 0, sigma = 0.3))
 
 # Weakly-informative priors; slightly higher adapt_delta for stability
