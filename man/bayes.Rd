@@ -5,7 +5,7 @@
 \alias{bayes}
 \alias{bayes,yuima-method}
 \alias{show,bayes.yuima-method}
-\alias{coef,bayes.yuima-method}
+\alias{coef.bayes.yuima}
 \title{Bayesian inference for \pkg{yuima} objects via Stan}
 \usage{
 \S4method{bayes}{yuima}(
@@ -22,7 +22,7 @@
 
 \S4method{show}{bayes.yuima}(object)
 
-\S4method{coef}{bayes.yuima}(object, ...)
+\method{coef}{bayes.yuima}(object, ...)
 }
 \arguments{
 \item{object}{A \code{yuima} object containing the model and data.}

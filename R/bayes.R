@@ -707,24 +707,29 @@ plot.bayes.yuima <- function(x, ...) {
 
 #' @rdname bayes
 #' @export
-setMethod("coef", "bayes.yuima", function(object, ...) {
+#' @method coef bayes.yuima
+coef.bayes.yuima <- function(object, ...) {
   f <- object@fit
-  if (!.is_adaptive_bayes_yuima(object)) {
-    ## joint mode: posterior means for all parameters
-    summ <- rstan::summary(f, pars = NULL)$summary
-    est  <- summ[, "mean"]
-    return(est)
+
+  mean_from_stanfit <- function(sf, pars = NULL) {
+    draws <- rstan::extract(sf, permuted = TRUE, inc_warmup = FALSE)
+    nm <- setdiff(names(draws), "lp__")
+    if (!is.null(pars)) nm <- intersect(nm, pars)
+    if (length(nm) == 0L) stop("No parameters selected in stanfit (nm is empty).")
+    stats::setNames(vapply(nm, function(p) mean(draws[[p]]), numeric(1)), nm)
   }
 
-  ## adaptive mode: combine diffusion and drift posterior means
+  ## joint
+  if (!.is_adaptive_bayes_yuima(object)) {
+    return(mean_from_stanfit(f))
+  }
+
+  ## adaptive
   theta_diff  <- f$split$diffusion
   theta_drift <- f$split$drift
 
-  s1 <- rstan::summary(f$stage1, pars = theta_diff)$summary
-  s2 <- rstan::summary(f$stage2, pars = theta_drift)$summary
-
-  est_diff  <- s1[, "mean"]; names(est_diff)  <- theta_diff
-  est_drift <- s2[, "mean"]; names(est_drift) <- theta_drift
-
-  c(est_diff, est_drift)
-})
+  c(
+    mean_from_stanfit(f$stage1, theta_diff),
+    mean_from_stanfit(f$stage2, theta_drift)
+  )
+}
