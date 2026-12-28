@@ -2,8 +2,8 @@ Package: yuimaBayes
 Title: Bayesian Inference for 'yuima' Stochastic Differential Equation Models
 Version: 0.0.1.0000
 Authors@R: 
-    person("First", "Last", 
-           email = "first.last@example.com", 
+    person("Kengo", "Kamatani",
+           email = "kamatani@ism.ac.jp",
            role = c("aut", "cre"))
 Description: Provides adaptive Bayesian estimation for stochastic 
     differential equation models built with the 'yuima' package. 
@@ -12,6 +12,7 @@ Description: Provides adaptive Bayesian estimation for stochastic
     Supports multivariate models, per-parameter Stan constraints, and 
     retention of symbolic parameter names in the posterior output.
 License: GPL-3
+URL: https://github.com/KKamatani/yuimaBayes
 Imports:
     yuima,
     methods,
@@ -20,7 +21,7 @@ Imports:
     gridExtra
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE, load = "source")
-RoxygenNote: 7.3.3
 Suggests: 
     testthat (>= 3.0.0),
 Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.0
