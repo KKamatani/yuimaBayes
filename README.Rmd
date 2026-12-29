@@ -145,8 +145,7 @@ It is a high-frequency approximation and does not give the same finite-sample
 posterior as joint estimation. Use `adaptive = FALSE` to include drift
 information about shared parameters. Stage 1 can identify parameters only
 through `G %*% t(G)`; for example, the positive bound above resolves the sign
-ambiguity of scalar volatility. See the [statistical and API design
-notes](inst/docs/adaptive-estimation.md) for the stage targets and limitations.
+ambiguity of scalar volatility.
 
 ## State, noise, and parameter dimensions
 

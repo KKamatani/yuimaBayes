@@ -45,9 +45,7 @@ Rscript -e 'testthat::test_local(filter = "shared-adaptive")'
 
 The README code chunks parse successfully, and all three simulation examples
 execute. MCMC examples in the README are not evaluated during document
-generation; actual Stan execution is covered by the regression tests. See
-the [statistical and API design notes](../inst/docs/adaptive-estimation.md)
-for the stage targets and the interpretation of shared parameters.
+generation; actual Stan execution is covered by the regression tests.
 
 ## Rectangular diffusion validation
 
