@@ -2,7 +2,6 @@
 .Rhistory
 .RData
 .Ruserdata
-.Rbuildignore
 .Rcheck/
 .DS_Store
 .vscode/
@@ -20,6 +19,7 @@ inst/doc/
 .Renviron
 
 # pkg site/build
+/README.html
 _pkgdown.yml
 pkgdown/
 docs/
@@ -28,3 +28,8 @@ _site/
 # Stan build
 *.rds
 *.stan.tmp
+
+# Local development material
+/inst/experiments/
+/inst/docs/
+/tests/README.md

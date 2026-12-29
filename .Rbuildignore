@@ -1,0 +1,4 @@
+^README\.(Rmd|html)$
+^\.gitignore$
+^inst/(docs|experiments)($|/)
+^tests/README\.md$

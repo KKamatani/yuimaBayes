@@ -1,3 +1,4 @@
+
 <!-- README.md is generated from README.Rmd. Please edit README.Rmd. -->
 
 # yuimaBayes
@@ -29,8 +30,7 @@ To install a source checkout, first install the dependencies listed in
 ## Quick start
 
 The following example simulates a one-dimensional Ornstein-Uhlenbeck
-process. All examples are shown without running MCMC during README
-generation.
+process.
 
 ``` r
 library(yuima)
@@ -83,9 +83,7 @@ parameters using the Euler transition likelihood. The second stage fixes
 the diffusion parameters at their first-stage posterior means; it does
 not propagate their posterior uncertainty. Parameters shared by the
 drift and diffusion belong to the first stage and are fixed in both
-coefficients during the second stage. This follows the parameter
-grouping used by the two-stage non-CARMA estimator in [YUIMA PR
-\#27](https://github.com/yuimaproject/yuima/pull/27).
+coefficients during the second stage.
 
 ``` r
 fit_adaptive <- bayes(
@@ -263,26 +261,17 @@ Additional arguments in `...` are forwarded to `rstan::sampling()`.
   divergences, effective sample sizes, R-hat, and trace plots before
   using estimates.
 
-## Development and validation
+## Testing
 
-After installing the package dependencies and `testthat`, run the tests
-from the source directory:
+After installing the package dependencies and `testthat`, run the
+regression tests from the source directory:
 
 ``` sh
 Rscript -e 'testthat::test_local()'
 ```
 
 The tests compile Stan models and run MCMC, so they require a working
-C++ toolchain and take longer than ordinary unit tests. See [the
-validation record](tests/README.md) for covered cases, likelihood
-comparisons against `yuima::quasilogl()`, and the limitations of the
-recorded sampling runs.
-
-For parameter-recovery experiments with four-chain diagnostics, see the
-[simulation study](inst/experiments/rectangular-diffusion/README.md). It
-compares joint and adaptive Bayesian inference with QMLE on
-independently generated data and saves numerical results, posterior
-draws, and figures.
+C++ toolchain and take longer than ordinary unit tests.
 
 ## License
 

@@ -23,5 +23,5 @@
   stage, including when a model parameter is named `Sigma`.
 - Add likelihood regression comparisons against `yuima::quasilogl()` and
   correct the CIR joint-estimation test.
-- Document installation, both estimation modes, model assumptions, and the
-  scope of validation in English.
+- Document installation, both estimation modes, and model assumptions in
+  English.
