@@ -18,11 +18,10 @@ This S3 method enables \code{plot(fit)} for \code{"bayes.yuima"} objects.
 \itemize{
 \item In joint mode (\code{adaptive = FALSE}), it calls
 \code{rstan::stan_plot()} on the underlying \code{stanfit}.
-\item In adaptive mode (\code{adaptive = TRUE}), a single
-call \code{plot(fit)} produces posterior plots for both stages:
-diffusion parameters (Stage 1) and drift parameters (Stage 2).
-If \pkg{gridExtra} is available, the two Stan plots are combined
-side by side; otherwise they are printed sequentially.
+\item In adaptive mode (\code{adaptive = TRUE}), \code{plot(fit)} plots
+the diffusion parameters and, if Stage 2 was fitted, the remaining
+drift parameters. When both stages are present, the plots appear
+side by side if \pkg{gridExtra} is available.
 }
 
 For more specialised diagnostics, the underlying Stan outputs

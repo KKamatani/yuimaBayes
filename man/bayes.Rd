@@ -33,13 +33,13 @@
 
 \item{bounds}{Named list like \code{list(sigma = c(0, Inf), rho = c(-1, 1))}
 giving \eqn{(\mathrm{lower},\,\mathrm{upper})} for any subset
-of parameters. Use \code{Inf}, \code{-Inf}, or \code{NULL}
-for “no bound”.}
+of parameters. Use \code{-Inf} and \code{Inf} for unbounded
+lower and upper limits, respectively.}
 
 \item{priors}{Named list mapping parameter names to a Stan distribution
-string (no semicolon). Use \code{FALSE} or \code{NULL} for a
-specific parameter to suppress its prior even if
-\code{default_prior} is set.}
+string (no semicolon). Use \code{FALSE} for a specific
+parameter to suppress its prior even if \code{default_prior}
+is set. A \code{NULL} entry uses the default prior.}
 
 \item{default_prior}{Single distribution string applied to all parameters not
 listed in \code{priors}. Default \code{"normal(0, 5)"}.
@@ -48,12 +48,15 @@ Set \code{NULL} to apply no default prior.}
 \item{adaptive}{Logical; if \code{TRUE}, perform two–stage
 adaptive Bayesian estimation: first estimate diffusion
 parameters only (Stage 1), then plug in their point estimates
-and estimate drift parameters (Stage 2). Default \code{FALSE}
-(pure joint estimation as in the original implementation).}
+and estimate any remaining drift parameters (Stage 2).
+If none remain, Stage 2 is skipped. Default \code{FALSE}
+for joint estimation.}
 
 \item{diffusion_pars}{Character vector of parameter names to be treated as
 diffusion parameters when \code{adaptive = TRUE}.
-Must be a subset of the model parameter names. If omitted,
+Must include every parameter occurring in the diffusion
+and no drift-only parameters. Ordering and duplicates are
+allowed; each parameter is estimated once. If omitted,
 the diffusion parameters are inferred from the \code{yuima}
 model (\code{object@model@parameter@diffusion}) whenever
 possible. Ignored when \code{adaptive = FALSE}.}
@@ -70,11 +73,12 @@ Stan object returned by \code{rstan::sampling()} (a
 \code{stanfit}).
 \item In adaptive mode (\code{adaptive = TRUE}): a list
 with elements \code{stage1}, \code{stage2}, \code{plugin},
-and \code{split}, where \code{stage1} and \code{stage2} are
-\code{stanfit} objects for the diffusion and drift stages,
-respectively, \code{plugin} stores the diffusion point
-estimates used as plug–in values, and \code{split} records the
-parameter partition into diffusion and drift components.
+and \code{split}. The first two contain the respective
+\code{stanfit} objects, \code{plugin} stores the named
+Stage 1 posterior means, and \code{split} records the two
+parameter groups. With no remaining drift parameters,
+\code{stage2} is \code{NULL} and \code{split$drift} is
+\code{character(0)}.
 }
 \item \code{call}: the original function call.
 \item \code{yuima}: the input \code{yuima} object.
@@ -92,9 +96,9 @@ their symbolic names and can be inspected directly in the Stan output.
 In addition to standard joint Bayesian estimation, an optional
 \emph{adaptive} mode is provided. In this two–stage mode the
 diffusion parameters are first estimated by Bayesian inference (Stage 1),
-and a point estimate is extracted from their posterior. In Stage 2 this
-diffusion estimate is treated as fixed and plugged into the Euler-type
-transition, and only the drift parameters are sampled. This mirrors the
+and their posterior means are extracted. If drift-only parameters remain,
+Stage 2 samples them with the diffusion estimates fixed throughout the
+Euler-type transition. This mirrors the
 adaptive two–step procedures used in quasi-likelihood theory, but is
 implemented entirely within Stan.
 }
@@ -107,8 +111,7 @@ optionally applying Stan bounds as requested via \code{bounds}. Any
 parameter not listed in \code{bounds} remains unconstrained.
 
 When \code{adaptive = FALSE} (the default), all parameters are
-estimated jointly using a single Stan model. This reproduces the original
-\pkg{yuimaBayes} behaviour and is left unchanged.
+estimated jointly using a single Stan model.
 
 When \code{adaptive = TRUE}, the set of parameters is split
 into two disjoint subsets: \code{diffusion_pars} and the remaining
@@ -120,16 +123,23 @@ A diffusion–only Stan model is fit in which increments
 \eqn{\Delta X_t} are modelled as centred Gaussian random variables
 with covariance driven by the diffusion coefficient, i.e.
 \eqn{\Delta X_t \approx \mathcal N(0, \Sigma(\alpha)\,\Delta t)}.
-A point estimate (by default the posterior mean) of the diffusion
-parameters is then extracted.
+This high-frequency approximation omits the drift from the increment
+mean. Parameters shared by the drift and diffusion are estimated here.
+Their information from the data in this stage comes through the
+diffusion covariance. The posterior means are then extracted.
 
 \item \strong{Stage 2 (drift given diffusion)}:
-The original Euler–type transition is used, but the diffusion
-parameters are treated as fixed data at their Stage 1 estimates.
-Only the drift parameters remain as Stan parameters and are sampled
-conditionally on the plugged–in diffusion. This yields a Bayesian
-analogue of plug–in adaptive estimation.
+The Euler–type transition is used, but the diffusion
+parameters are fixed at their Stage 1 means wherever they occur,
+including in the drift. Only drift-only parameters are sampled.
+If none remain, Stage 1 completes the fit and Stage 2 is skipped.
 }
+Stage 2 conditions on the diffusion estimates and does not propagate
+their posterior uncertainty.
+Use \code{adaptive = FALSE} to include drift information about shared
+parameters in their finite-sample Euler posterior. Stage 1 identifies
+parameters only through the diffusion covariance: for example, a positive
+bound on a scalar volatility resolves its sign ambiguity.
 
 The resulting \code{"bayes.yuima"} object stores the Stan fits
 internally. The \code{print()} method and the S3 plot method
@@ -140,10 +150,9 @@ fits can be inspected in a unified way:
 \item In joint mode, \code{print(fit)} displays the usual Stan summary,
 and \code{plot(fit)} calls \code{rstan::stan_plot()} on the
 underlying \code{stanfit}.
-\item In adaptive mode, \code{print(fit)} displays summaries for both
-the diffusion (Stage 1) and drift (Stage 2) parameters, and
-\code{plot(fit)} produces Stan plots for both stages in a
-single call (diffusion and drift side by side when possible).
+\item In adaptive mode, \code{print(fit)} and \code{plot(fit)} summarize
+the stages that were fitted. \code{coef(fit)} returns their named
+posterior means, with each shared parameter appearing once.
 }
 
 If finer control over the Stan outputs is desired, the underlying
@@ -151,12 +160,30 @@ If finer control over the Stan outputs is desired, the underlying
 \pkg{rstan} diagnostic functions such as \code{traceplot()} and
 \code{pairs()}.
 }
+\section{Model dimensions}{
+
+The state dimension \eqn{d}, Brownian noise dimension \eqn{r}, and number
+of scalar model parameters may differ. The diffusion coefficient must be
+a \eqn{d \times r} matrix, with \eqn{r} taken from the \pkg{yuima} model.
+Both joint and adaptive estimation use the covariance
+\eqn{G G^\top \Delta t}. As in the ordinary nondegenerate diffusion
+likelihood used by \code{yuima::qmle()}, \eqn{G G^\top} must be positive
+definite at the observed states and parameter values being evaluated.
+In particular, \eqn{r < d} is not supported. Degenerate diffusions require
+a different likelihood. Each unknown coefficient is specified by its own
+scalar name, such as \code{theta11} or \code{sigma2}.
+Coefficient expressions must be compatible with Stan syntax after state
+variable substitution. Arbitrary R functions, explicit dependence on the
+time variable, and indexed vector or matrix parameters are not supported
+by the current code generator.
+}
+
 \section{Parameter bounds}{
 
 Supply \code{bounds} as a named list, for example
 \code{list(sigma = c(0, Inf), rho = c(-1, 1))}. Each entry is interpreted
-as \eqn{(\mathrm{lower}, \mathrm{upper})}. Use \code{Inf},
-\code{-Inf}, or \code{NULL} to indicate \dQuote{no bound} on that side.
+as \eqn{(\mathrm{lower}, \mathrm{upper})}. Use \code{-Inf} for an
+unbounded lower limit and \code{Inf} for an unbounded upper limit.
 Bounds are translated into Stan type constraints, e.g.
 \code{real<lower=0>} or \code{real<lower=0, upper=1>}.
 }
@@ -166,9 +193,11 @@ Bounds are translated into Stan type constraints, e.g.
 You may pass \code{priors} as a named list mapping parameter names to
 Stan distribution strings (without the trailing semicolon), e.g.
 \code{list(sigma = "student_t(3, 0, 0.5)", rho = "uniform(-1, 1)")}.
-Any parameter not listed in \code{priors} receives \code{default_prior}.
-Set \code{default_prior = NULL} to omit priors entirely and use only the
-likelihood (with Stan bounds acting solely as constraints).
+Any parameter not listed in \code{priors}, or whose entry is \code{NULL},
+receives \code{default_prior}. Use \code{FALSE} to suppress a prior for
+an individual parameter. Setting \code{default_prior = NULL} omits default
+priors; explicitly supplied priors still apply. For likelihood-only
+inference, also leave \code{priors} empty.
 }
 
 \examples{
@@ -192,7 +221,7 @@ if (requireNamespace("yuima", quietly = TRUE) &&
   sim  <- simulate(yuima, xinit = 0,
                    true.parameter = list(theta = 1, mu = 0, sigma = 0.3))
 
-  ## Joint mode (original behaviour):
+  ## Joint estimation:
   fit_joint <- bayes(
     sim,
     bounds        = list(sigma = c(0, Inf)),
